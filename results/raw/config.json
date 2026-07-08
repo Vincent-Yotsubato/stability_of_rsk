@@ -1,0 +1,27 @@
+{
+  "name": "paper",
+  "seed": 20260626,
+  "m": 120,
+  "n": 300,
+  "sparsity": 18,
+  "lambda_": 0.05,
+  "profiles": [
+    "exp",
+    "poly",
+    "highrank",
+    "harmonic"
+  ],
+  "kappa_values": [
+    100.0,
+    1000.0,
+    10000.0,
+    100000.0
+  ],
+  "trials": 3,
+  "rsk_iters": 3000000,
+  "checkpoint_count": 96,
+  "lsir_steps": 5,
+  "certificate_tail_fraction": 0.2,
+  "dtype": "float32",
+  "cert_tol": 1e-06
+}
