@@ -17,11 +17,11 @@
     10000.0,
     100000.0
   ],
-  "trials": 3,
+  "trials": 8,
   "rsk_iters": 3000000,
   "checkpoint_count": 96,
   "lsir_steps": 5,
   "certificate_tail_fraction": 0.2,
   "dtype": "float32",
-  "cert_tol": 1e-06
+  "cert_tol": 1e-08
 }

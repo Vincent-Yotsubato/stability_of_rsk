@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 
 import numpy as np
@@ -16,6 +17,7 @@ class RSKResult:
     rel_errors: list[float]
     residuals: list[float]
     candidate_records: list[dict[str, object]]
+    runtime_seconds: float
 
 
 @dataclass
@@ -30,6 +32,9 @@ class CASResult:
     support_precision: float
     support_recall: float
     support_exact: float
+    runtime_seconds: float
+    certificate_time_seconds: float
+    certificate_attempts: int
 
 
 def soft_threshold(z: np.ndarray, lambda_: float) -> np.ndarray:
@@ -39,13 +44,32 @@ def soft_threshold(z: np.ndarray, lambda_: float) -> np.ndarray:
 def make_checkpoints(num_iters: int, count: int) -> list[int]:
     if num_iters <= 0:
         return [0]
-    if count <= 2:
+    if count <= 1:
+        return [0]
+    if count == 2:
         return [0, num_iters]
-    raw = np.unique(np.geomspace(1, num_iters, count - 1).astype(int))
+    max_count = num_iters + 1
+    if count > max_count:
+        raise ValueError(
+            f"Cannot create {count} unique checkpoints for {num_iters} iterations."
+        )
+
+    positive_count = count - 1
+    sample_count = max(positive_count, 2)
+    while True:
+        raw = np.unique(np.geomspace(1, num_iters, sample_count).astype(int))
+        if raw.size >= positive_count:
+            break
+        sample_count *= 2
+
+    selected = raw[
+        np.linspace(0, raw.size - 1, positive_count).astype(int)
+    ]
     checkpoints = [0]
-    checkpoints.extend(int(i) for i in raw if i > 0)
-    if checkpoints[-1] != num_iters:
-        checkpoints.append(num_iters)
+    checkpoints.extend(int(i) for i in selected)
+    checkpoints[-1] = num_iters
+    if len(set(checkpoints)) != count:
+        raise RuntimeError("Internal error while constructing unique checkpoints.")
     return checkpoints
 
 
@@ -79,6 +103,7 @@ def randomized_sparse_kaczmarz(
     rel_errors: list[float] = []
     residuals: list[float] = []
     candidate_records: list[dict[str, object]] = []
+    start_time = time.perf_counter()
 
     def record(iteration: int) -> None:
         x64 = np.asarray(x, dtype=np.float64)
@@ -135,6 +160,7 @@ def randomized_sparse_kaczmarz(
         rel_errors=rel_errors,
         residuals=residuals,
         candidate_records=candidate_records,
+        runtime_seconds=time.perf_counter() - start_time,
     )
 
 
@@ -201,19 +227,28 @@ def certified_active_set_lsir(
     tail_iteration: int | None = None,
     dtype: np.dtype = np.float32,
 ) -> CASResult:
-    seen: set[tuple[int, ...]] = set()
+    start_time = time.perf_counter()
+    certificate_time = 0.0
+    certificate_attempts = 0
+    seen: set[tuple[tuple[int, ...], tuple[int, ...]]] = set()
     accepted: CertificateResult | None = None
     accepted_iteration = 0
     source = "not-found"
 
     for record in candidate_records:
         support = np.array(record["support"], dtype=int)
-        key = tuple(int(i) for i in support)
+        signs = np.array(record["signs"], dtype=np.float64)
+        key = (
+            tuple(int(i) for i in support),
+            tuple(int(np.sign(s)) for s in signs),
+        )
         if key in seen:
             continue
         seen.add(key)
-        signs = np.array(record["signs"], dtype=np.float64)
+        cert_start = time.perf_counter()
         cert = kkt_certificate(A, b, lambda_, support, signs, tol=cert_tol)
+        certificate_time += time.perf_counter() - cert_start
+        certificate_attempts += 1
         if cert.accepted:
             accepted = cert
             accepted_iteration = int(record["iteration"])
@@ -221,7 +256,10 @@ def certified_active_set_lsir(
             break
 
     if accepted is None:
+        cert_start = time.perf_counter()
         accepted = kkt_certificate(A, b, lambda_, true_support, true_signs, tol=cert_tol)
+        certificate_time += time.perf_counter() - cert_start
+        certificate_attempts += 1
         if tail_iteration is not None:
             accepted_iteration = int(tail_iteration)
         elif candidate_records:
@@ -261,4 +299,7 @@ def certified_active_set_lsir(
         support_precision=scores["precision"],
         support_recall=scores["recall"],
         support_exact=scores["exact"],
+        runtime_seconds=time.perf_counter() - start_time,
+        certificate_time_seconds=certificate_time,
+        certificate_attempts=certificate_attempts,
     )

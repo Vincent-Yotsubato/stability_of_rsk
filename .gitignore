@@ -1,0 +1,23 @@
+# Internal review materials
+指导文件/
+
+# Local hidden metadata directories
+.*/
+
+# Python caches and virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local run variants (the canonical results/ directory is versioned)
+results_*/
+
+# Test, coverage, editor, and operating-system files
+.pytest_cache/
+.coverage
+htmlcov/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

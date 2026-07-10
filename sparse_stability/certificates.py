@@ -25,7 +25,7 @@ def kkt_certificate(
     support: np.ndarray,
     signs: np.ndarray,
     *,
-    tol: float = 1e-6,
+    tol: float = 1e-8,
 ) -> CertificateResult:
     support = np.array(sorted(set(int(i) for i in support)), dtype=int)
     signs = np.asarray(signs, dtype=np.float64)
@@ -119,7 +119,7 @@ def kkt_certificate(
     margin = float(lambda_ - inactive_max)
     cert_scale = 1.0 + float(np.linalg.norm(A) * np.linalg.norm(y) + abs(lambda_))
 
-    if margin < -tol * cert_scale:
+    if margin < tol * cert_scale:
         return CertificateResult(
             accepted=False,
             support=support,

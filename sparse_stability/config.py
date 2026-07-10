@@ -20,7 +20,7 @@ class ExperimentConfig:
     lsir_steps: int
     certificate_tail_fraction: float = 0.20
     dtype: str = "float32"
-    cert_tol: float = 1e-6
+    cert_tol: float = 1e-8
 
     def to_dict(self) -> dict[str, Any]:
         data = asdict(self)
@@ -72,7 +72,7 @@ def preset_config(name: str) -> ExperimentConfig:
             lambda_=5e-2,
             profiles=("exp", "poly", "highrank", "harmonic"),
             kappa_values=(1e2, 1e3, 1e4, 1e5),
-            trials=3,
+            trials=8,
             rsk_iters=3_000_000,
             checkpoint_count=96,
             lsir_steps=5,
